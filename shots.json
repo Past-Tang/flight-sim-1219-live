@@ -1,0 +1,6 @@
+[
+  { "name": "1-cover-canyon.jpg", "query": "?shot=canyon&seed=1" },
+  { "name": "2-dogfight-lock.jpg", "query": "?shot=dogfight&seed=1" },
+  { "name": "3-cockpit-hud.jpg", "query": "?shot=cockpit&seed=1" },
+  { "name": "4-runway-approach.jpg", "query": "?shot=approach&seed=1" }
+]

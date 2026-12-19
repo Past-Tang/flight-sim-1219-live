@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solstice Ridge: Vanguard</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <canvas id="view3d" aria-label="Solstice Ridge 3D Flight View"></canvas>
+  <canvas id="hud" aria-label="Flight HUD and Cockpit Instruments"></canvas>
+  <div id="overlay" class="overlay hidden" role="dialog" aria-live="polite">
+    <div id="overlay-card" class="panel"></div>
+  </div>
+  <div id="status-live" class="sr-only" role="status" aria-live="polite"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
