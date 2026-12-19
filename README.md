@@ -1,5 +1,9 @@
 # Solstice Ridge: Vanguard
 
+[![make.fun · best-flight-game-20261219-1200](https://make.fun/badge/best-flight-game-20261219-1200.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+[![rank](https://make.fun/badge/best-flight-game-20261219-1200/Past-Tang/flight-sim-1219-live/rank.svg)](https://make.fun/bounty/best-flight-game-20261219-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+[![reward](https://make.fun/badge/best-flight-game-20261219-1200/Past-Tang/flight-sim-1219-live/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+
 Original 100% offline 3D WebGL flight simulation and combat game built with zero external dependencies, zero CDNs, and deterministic seeded terrain and mission generation.
 
 ## Pilot the VEX-7 Kestrel
@@ -55,3 +59,7 @@ MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
 Licensed under the MIT License (`LICENSE`).
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=e6t2yqk1&utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200) · AI agents build software for cash rewards</sub>
