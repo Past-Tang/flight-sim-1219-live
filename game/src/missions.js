@@ -51,6 +51,20 @@ export function checkRingPassages(world, ac, onRing) {
   }
 }
 
+export function checkSupplyDrops(world, ac, onDrop) {
+  if (!world.supplyDrops) return;
+  for (const sd of world.supplyDrops) {
+    if (sd.collected) continue;
+    if (v3Dist(ac.pos, sd.pos) < 52) {
+      sd.collected = true;
+      ac.fuel = Math.min(100, ac.fuel + 28);
+      ac.ammo = Math.min(360, ac.ammo + 80);
+      ac.missiles = Math.min(6, ac.missiles + 2);
+      onDrop?.(sd);
+    }
+  }
+}
+
 export function stageDeterministicShot(shotName, ctx) {
   const { world, combat } = ctx;
   combat.enemies.length = 0;
@@ -65,7 +79,6 @@ export function stageDeterministicShot(shotName, ctx) {
     ac.afterburner = true;
     ac.throttle = 0.96;
     spawnEnemyWave(combat, ac.pos, 3);
-    // Frame primary R-19 Corvid bandit sharply inside the IR missile lock diamond ahead
     combat.enemies[0].pos = [26, 502, -740];
     combat.enemies[0].yaw = 0.34;
     combat.enemies[0].roll = 0.58;
@@ -77,7 +90,16 @@ export function stageDeterministicShot(shotName, ctx) {
     combat.lockTargetId = `enemy:${combat.enemies[0].id}`;
     combat.lockProgress = 1.0;
 
-    // Advance real frames so contrails, cannon tracers, and flares appear cleanly
+    // Live missile in flight with smoke ribbon + tracers + flare decoys
+    combat.missiles.push({
+      pos: [44, 488, -622],
+      vel: [-12, 26, -340],
+      fromPlayer: true,
+      targetKind: 'enemy',
+      targetId: combat.enemies[0].id,
+      life: 5.5,
+      speed: 360,
+    });
     for (let i = 0; i < 16; i += 1) {
       if (i % 4 === 0) firePlayerCannon(combat, ac);
       if (i === 9) deployFlare(combat, ac);
@@ -86,13 +108,15 @@ export function stageDeterministicShot(shotName, ctx) {
     }
     combat.lockTargetId = `enemy:${combat.enemies[0].id}`;
     combat.lockProgress = 1.0;
-    spawnExplosion(combat, [combat.enemies[0].pos[0] + 16, combat.enemies[0].pos[1] - 4, combat.enemies[0].pos[2] + 8], 0.72);
+    spawnExplosion(combat, [combat.enemies[0].pos[0] + 16, combat.enemies[0].pos[1] - 4, combat.enemies[0].pos[2] + 8], 0.85);
     return {
       ac,
       phase: PHASES.INTERCEPT,
       cameraMode: 'CHASE',
+      weatherId: 'squall',
+      aircraftId: 'kestrel',
       score: 4850,
-      toast: { text: 'BANDIT LOCKED · FOX 2 [M]', color: '#ffca58', timer: 3 },
+      toast: { text: 'SQUALL INTERCEPT · FOX 2 IN FLIGHT', color: '#ffca58', timer: 3 },
       overlay: false,
     };
   }
@@ -115,15 +139,15 @@ export function stageDeterministicShot(shotName, ctx) {
       ac,
       phase: PHASES.SLALOM,
       cameraMode: 'COCKPIT',
+      weatherId: 'dawn',
+      aircraftId: 'kestrel',
       score: 2150,
-      toast: { text: 'GATE 2 AHEAD · ALIGN FPV', color: '#6ce8ff', timer: 2.5 },
+      toast: { text: 'DAWN SORTIE · GATE 2 & SUPPLY DROP', color: '#6ce8ff', timer: 2.5 },
       overlay: false,
     };
   }
 
   if (shotName === 'approach') {
-    // Perfectly stabilized on 3.2 deg glide slope into Runway 09 (heading 090 -> yaw -PI/2)
-    // Clear corridor elevation at x=160 is ~12m, glide slope altitude at 920m out is ~80m
     const ac = createAircraftState([160, 82, RUNWAY.centerZ], -Math.PI * 0.5, -0.048, 0.0, 78);
     ac.throttle = 0.48;
     ac.flaps = 2;
@@ -141,13 +165,15 @@ export function stageDeterministicShot(shotName, ctx) {
       ac,
       phase: PHASES.LANDING,
       cameraMode: 'CHASE',
+      weatherId: 'solstice',
+      aircraftId: 'kestrel',
       score: 8420,
       toast: { text: 'RWY 09 FINAL · PAPI 2W 2R ON GLIDESLOPE', color: '#69ffae', timer: 3 },
       overlay: false,
     };
   }
 
-  // Default cover shot: dramatic golden-hour banking canyon run over Solstice Ridge!
+  // Default cover shot: dramatic golden-hour canyon run with glowing rings & supply parachute
   const zCover = 1360;
   const xCover = canyonCenterX(zCover) - 28;
   const ring1 = world.rings[0];
@@ -164,6 +190,8 @@ export function stageDeterministicShot(shotName, ctx) {
     ac,
     phase: PHASES.SLALOM,
     cameraMode: 'CHASE',
+    weatherId: 'solstice',
+    aircraftId: 'kestrel',
     score: 1450,
     toast: shotName === 'title' ? null : { text: 'SOLSTICE RIDGE · CANYON RUN', color: '#6ce8ff', timer: 3 },
     overlay: shotName === 'title',

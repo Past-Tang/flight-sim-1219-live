@@ -503,7 +503,7 @@ function drawRadarMfd(ctx, x, y, radius, ac, combat, world) {
   ctx.restore();
 }
 
-function drawSystemsPanel(ctx, w, h, ac, phase, score, missionText) {
+function drawSystemsPanel(ctx, w, h, ac, phase, score, missionText, stateLabel = 'VEX-7 KESTREL') {
   const pw = 216;
   const ph = 132;
   const x = w - pw - 18;
@@ -554,10 +554,10 @@ function drawSystemsPanel(ctx, w, h, ac, phase, score, missionText) {
   // Top-left mission header badge
   ctx.save();
   ctx.fillStyle = 'rgba(7, 16, 22, 0.72)';
-  ctx.fillRect(16, 16, 290, 56);
+  ctx.fillRect(16, 16, 304, 56);
   ctx.strokeStyle = 'rgba(105, 255, 174, 0.45)';
-  ctx.strokeRect(16, 16, 290, 56);
-  drawTextShadow(ctx, `VEX-7 KESTREL · ${phase}`, 28, 32, HUD_AMBER, 'left', `800 12px ${FONT_MONO}`);
+  ctx.strokeRect(16, 16, 304, 56);
+  drawTextShadow(ctx, `${stateLabel} · ${phase}`, 28, 32, HUD_AMBER, 'left', `800 12px ${FONT_MONO}`);
   drawTextShadow(ctx, missionText, 28, 52, '#e8f5ff', 'left', `600 11px ${FONT_MONO}`);
   ctx.restore();
 
@@ -738,7 +738,26 @@ function drawCockpitFrameAndGauges(ctx, w, h, ac, combat, world) {
 
 export function renderHud(ctx, width, height, state) {
   ctx.clearRect(0, 0, width, height);
-  const { ac, combat, world, viewProj, cameraMode, phase, score, missionText, toast } = state;
+  const { ac, combat, world, viewProj, cameraMode, phase, score, missionText, toast, weather, aircraftName, simTime } = state;
+
+  // Dynamic diagonal rain streaks during SQUALL weather preset
+  if (weather && weather.rain > 0.5) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(186, 214, 240, 0.24)';
+    ctx.lineWidth = 1.2;
+    const t = simTime || 0;
+    ctx.beginPath();
+    for (let i = 0; i < 64; i += 1) {
+      const rx = ((i * 197 + t * 520) % (width + 120)) - 60;
+      const ry = ((i * 131 + t * 980) % (height + 80)) - 40;
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 14, ry + 34);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const stateLabel = `${aircraftName || 'VEX-7 KESTREL'}${weather ? ' · ' + weather.label : ''}`;
 
   // G-load blackout vignette & damage red edge flash
   if (ac.blackout > 0.01) {
@@ -773,7 +792,7 @@ export function renderHud(ctx, width, height, state) {
     drawCompassTape(ctx, width, ac.headingDeg, wpHeading);
     if (phase === PHASES.LANDING) drawIlsGuidance(ctx, width, height, ac);
     drawCockpitFrameAndGauges(ctx, width, height, ac, combat, world);
-    drawSystemsPanel(ctx, width, height, ac, phase, score, missionText);
+    drawSystemsPanel(ctx, width, height, ac, phase, score, missionText, stateLabel);
   } else {
     drawTargetBrackets(ctx, width, height, ac, combat, world, viewProj, phase);
     drawPitchLadderAndFpv(ctx, width, height, ac);
@@ -782,7 +801,7 @@ export function renderHud(ctx, width, height, state) {
     drawCompassTape(ctx, width, ac.headingDeg, wpHeading);
     if (phase === PHASES.LANDING) drawIlsGuidance(ctx, width, height, ac);
     drawRadarMfd(ctx, 96, height - 96, 68, ac, combat, world);
-    drawSystemsPanel(ctx, width, height, ac, phase, score, missionText);
+    drawSystemsPanel(ctx, width, height, ac, phase, score, missionText, stateLabel);
   }
 
   // Central critical warnings

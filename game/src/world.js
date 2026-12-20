@@ -187,5 +187,12 @@ export function createWorld(seed = 1) {
     });
   }
 
-  return { seed, rings, radars, structures, clouds, lights, papi };
+  // Parachute supply drops drifting over the canyon for mid-sortie fuel/ammo recovery
+  const supplyDrops = [
+    { id: 1, pos: [canyonCenterX(920) + 125, 225, 920], collected: false, phase: 0.4 },
+    { id: 2, pos: [canyonCenterX(-520) - 110, 295, -520], collected: false, phase: 1.9 },
+    { id: 3, pos: [canyonCenterX(-1820) + 95, 315, -1820], collected: false, phase: 3.1 },
+  ];
+
+  return { seed, rings, radars, structures, clouds, lights, papi, supplyDrops };
 }

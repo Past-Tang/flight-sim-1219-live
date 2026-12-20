@@ -184,8 +184,26 @@ export function buildRunwayGeometry() {
   mb.quad([tx - 32, yM, RUNWAY.centerZ - 18], [tx - 32, yM, RUNWAY.centerZ - 9], [tx + 32, yM, RUNWAY.centerZ - 9], [tx + 32, yM, RUNWAY.centerZ - 18], up, [0.95, 0.95, 0.92]);
   mb.quad([tx - 32, yM, RUNWAY.centerZ + 9], [tx - 32, yM, RUNWAY.centerZ + 18], [tx + 32, yM, RUNWAY.centerZ + 18], [tx + 32, yM, RUNWAY.centerZ + 9], up, [0.95, 0.95, 0.92]);
 
+  // Painted crisp white "09" runway designation numerals facing west approach (-X)
+  const numX = x0 + 82;
+  const nCol = [0.96, 0.96, 0.93];
+  const rect = (rx0, rx1, rz0, rz1) => mb.quad([rx0, yM, rz0], [rx0, yM, rz1], [rx1, yM, rz1], [rx1, yM, rz0], up, nCol);
+  // Digit "0" (upper lane z < centerZ)
+  const zA = RUNWAY.centerZ - 14;
+  rect(numX, numX + 26, zA - 5, zA - 2.6);
+  rect(numX, numX + 26, zA + 2.6, zA + 5);
+  rect(numX, numX + 4.5, zA - 5, zA + 5);
+  rect(numX + 21.5, numX + 26, zA - 5, zA + 5);
+  // Digit "9" (lower lane z > centerZ)
+  const zB = RUNWAY.centerZ + 14;
+  rect(numX, numX + 26, zB + 2.6, zB + 5);
+  rect(numX + 12, numX + 26, zB - 5, zB - 2.6);
+  rect(numX, numX + 4.5, zB - 5, zB + 5);
+  rect(numX + 12, numX + 16, zB - 5, zB + 5);
+  rect(numX + 21.5, numX + 26, zB - 5, zB + 5);
+
   // Dashed centerline
-  for (let x = x0 + 96; x < x1 - 96; x += 68) {
+  for (let x = x0 + 126; x < x1 - 96; x += 68) {
     mb.quad([x, yM, RUNWAY.centerZ - 1.2], [x, yM, RUNWAY.centerZ + 1.2], [x + 36, yM, RUNWAY.centerZ + 1.2], [x + 36, yM, RUNWAY.centerZ - 1.2], up, [0.96, 0.96, 0.92]);
   }
 

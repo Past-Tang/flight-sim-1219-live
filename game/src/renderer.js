@@ -6,12 +6,15 @@
 import { WORLD } from './config.js';
 import {
   buildAfterburnerCone,
+  buildHalcyonMesh,
   buildJetMesh,
   buildLandingGearMesh,
   buildMissileMesh,
+  buildPeregrineMesh,
   buildRadarBaseMesh,
   buildRingMesh,
   buildStructureMesh,
+  buildSupplyDropMesh,
   buildUnitCubeMesh,
 } from './aircraft-mesh.js';
 import { m4FromPosQuatScale, m4Mul, qFromAxisAngle, qFromEulerYXZ, v3Norm } from './math.js';
@@ -37,31 +40,31 @@ uniform vec3 uSunDir;
 uniform vec3 uCamRight;
 uniform vec3 uCamUp;
 uniform vec3 uCamFwd;
+uniform vec3 uZenith;
+uniform vec3 uMidSky;
+uniform vec3 uHorizon;
 uniform float uTanHalfFov;
 uniform float uAspect;
+uniform float uRain;
 void main() {
   vec3 dir = normalize(uCamFwd + uCamRight * (vNdc.x * uTanHalfFov * uAspect) + uCamUp * (vNdc.y * uTanHalfFov));
   float h = clamp(dir.y, -0.15, 1.0);
-  vec3 zenith = vec3(0.08, 0.24, 0.50);
-  vec3 midSky = vec3(0.26, 0.52, 0.78);
-  vec3 horizon = vec3(0.95, 0.67, 0.44);
-  vec3 ground = vec3(0.14, 0.22, 0.30);
+  vec3 ground = uHorizon * 0.32;
 
-  vec3 col = mix(horizon, midSky, smoothstep(-0.02, 0.24, h));
-  col = mix(col, zenith, smoothstep(0.18, 0.78, h));
-  if (h < 0.0) col = mix(horizon, ground, smoothstep(0.0, -0.18, h));
+  vec3 col = mix(uHorizon, uMidSky, smoothstep(-0.02, 0.24, h));
+  col = mix(col, uZenith, smoothstep(0.18, 0.78, h));
+  if (h < 0.0) col = mix(uHorizon, ground, smoothstep(0.0, -0.18, h));
 
   float sunCos = max(dot(dir, normalize(uSunDir)), 0.0);
-  // Broad warm golden-hour Mie haze around the sun
-  col += vec3(1.0, 0.56, 0.24) * pow(sunCos, 6.0) * 0.46;
-  col += vec3(1.0, 0.80, 0.52) * pow(sunCos, 42.0) * 0.55;
-  // Crisp solar disc
-  col += vec3(1.0, 0.98, 0.88) * smoothstep(0.9985, 0.9994, sunCos) * 1.8;
+  float glowScale = uRain > 0.5 ? 0.35 : 1.0;
+  col += mix(uHorizon, vec3(1.0, 0.62, 0.28), 0.5) * pow(sunCos, 6.0) * 0.48 * glowScale;
+  col += vec3(1.0, 0.84, 0.56) * pow(sunCos, 42.0) * 0.56 * glowScale;
+  col += vec3(1.0, 0.98, 0.90) * smoothstep(0.9985, 0.9994, sunCos) * 1.9 * glowScale;
 
   // High-altitude wispy cirrus bands
   float band = sin(dir.x * 16.0 + dir.z * 7.0) * sin(dir.z * 13.0 - dir.x * 5.0);
-  float cirrus = smoothstep(0.35, 0.85, band) * smoothstep(0.04, 0.26, h) * (1.0 - smoothstep(0.45, 0.85, h));
-  col = mix(col, mix(vec3(1.0, 0.88, 0.78), vec3(1.0, 0.96, 0.94), 0.5), cirrus * 0.16);
+  float cirrus = smoothstep(0.32, 0.84, band) * smoothstep(0.04, 0.28, h) * (1.0 - smoothstep(0.45, 0.88, h));
+  col = mix(col, mix(uHorizon, vec3(0.98, 0.96, 0.96), 0.45), cirrus * (uRain > 0.5 ? 0.26 : 0.18));
 
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -89,6 +92,8 @@ varying vec3 vNormal;
 varying vec3 vWorldPos;
 varying vec3 vColor;
 uniform vec3 uSunDir;
+uniform vec3 uSunCol;
+uniform vec3 uWaterDeep;
 uniform vec3 uCamPos;
 uniform vec3 uFogColor;
 uniform float uFogDensity;
@@ -115,25 +120,23 @@ void main() {
   }
 
   if (uWaterMode > 0.5) {
-    // Animated ocean waves + sparkling solar reflection
+    // Animated ocean waves + sparkling solar reflection path
     float w1 = sin(vWorldPos.x * 0.028 + uTime * 1.4) * cos(vWorldPos.z * 0.032 - uTime * 1.1);
     float w2 = sin((vWorldPos.x + vWorldPos.z) * 0.065 - uTime * 2.1);
-    N = normalize(vec3((w1 + w2 * 0.5) * 0.055, 1.0, (w1 - w2 * 0.5) * 0.055));
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
-    vec3 deepCol = vec3(0.03, 0.18, 0.32);
-    vec3 skyRefl = vec3(0.84, 0.68, 0.56);
-    base = mix(deepCol, skyRefl, fresnel * 0.72);
+    N = normalize(vec3((w1 + w2 * 0.5) * 0.06, 1.0, (w1 - w2 * 0.5) * 0.06));
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+    vec3 skyRefl = mix(uFogColor, vec3(0.92, 0.84, 0.76), 0.35);
+    base = mix(uWaterDeep, skyRefl, fresnel * 0.78);
   }
 
   float diff = max(dot(N, L), 0.0);
   vec3 H = normalize(L + V);
-  float spec = pow(max(dot(N, H), 0.0), uWaterMode > 0.5 ? 96.0 : 28.0) * uSpecular;
+  float spec = pow(max(dot(N, H), 0.0), uWaterMode > 0.5 ? 72.0 : 28.0) * uSpecular;
 
   // Warm key sun + cool sky hemisphere fill
   float hemi = N.y * 0.5 + 0.5;
-  vec3 ambient = mix(vec3(0.20, 0.22, 0.28), vec3(0.42, 0.52, 0.66), hemi);
-  vec3 sunColor = vec3(1.18, 0.92, 0.68);
-  vec3 color = base * (ambient + diff * sunColor * 0.95) + vec3(1.0, 0.85, 0.64) * spec;
+  vec3 ambient = mix(vec3(0.18, 0.21, 0.28), vec3(0.42, 0.52, 0.66), hemi);
+  vec3 color = base * (ambient + diff * uSunCol * 0.96) + uSunCol * spec;
 
   if (uEmissive > 0.0) {
     color = mix(color, base * 1.45, uEmissive);
@@ -209,10 +212,13 @@ export function createRenderer(canvas) {
     runway: uploadMesh(gl, buildRunwayGeometry()),
     cloud: uploadMesh(gl, buildCloudPuffGeometry()),
     playerJet: uploadMesh(gl, buildJetMesh(false)),
+    halcyon: uploadMesh(gl, buildHalcyonMesh()),
+    peregrine: uploadMesh(gl, buildPeregrineMesh()),
     enemyJet: uploadMesh(gl, buildJetMesh(true)),
     gear: uploadMesh(gl, buildLandingGearMesh()),
     burner: uploadMesh(gl, buildAfterburnerCone()),
     ring: uploadMesh(gl, buildRingMesh()),
+    supply: uploadMesh(gl, buildSupplyDropMesh()),
     tower: uploadMesh(gl, buildStructureMesh('tower')),
     hangar: uploadMesh(gl, buildStructureMesh('hangar')),
     beacon: uploadMesh(gl, buildStructureMesh('beacon')),
@@ -227,6 +233,10 @@ export function createRenderer(canvas) {
     uCamRight: gl.getUniformLocation(skyProg, 'uCamRight'),
     uCamUp: gl.getUniformLocation(skyProg, 'uCamUp'),
     uCamFwd: gl.getUniformLocation(skyProg, 'uCamFwd'),
+    uZenith: gl.getUniformLocation(skyProg, 'uZenith'),
+    uMidSky: gl.getUniformLocation(skyProg, 'uMidSky'),
+    uHorizon: gl.getUniformLocation(skyProg, 'uHorizon'),
+    uRain: gl.getUniformLocation(skyProg, 'uRain'),
     uTanHalfFov: gl.getUniformLocation(skyProg, 'uTanHalfFov'),
     uAspect: gl.getUniformLocation(skyProg, 'uAspect'),
   };
@@ -238,6 +248,8 @@ export function createRenderer(canvas) {
     uViewProj: gl.getUniformLocation(litProg, 'uViewProj'),
     uModel: gl.getUniformLocation(litProg, 'uModel'),
     uSunDir: gl.getUniformLocation(litProg, 'uSunDir'),
+    uSunCol: gl.getUniformLocation(litProg, 'uSunCol'),
+    uWaterDeep: gl.getUniformLocation(litProg, 'uWaterDeep'),
     uCamPos: gl.getUniformLocation(litProg, 'uCamPos'),
     uFogColor: gl.getUniformLocation(litProg, 'uFogColor'),
     uFogDensity: gl.getUniformLocation(litProg, 'uFogDensity'),
@@ -308,14 +320,20 @@ export function createRenderer(canvas) {
   }
 
   function render(state) {
-    const { camera, viewProj, world, ac, combat, simTime, cameraMode, papiColors } = state;
+    const { camera, viewProj, world, ac, combat, simTime, cameraMode, papiColors, weather, aircraftId } = state;
     const width = canvas.width;
     const height = canvas.height;
     const aspect = width / Math.max(1, height);
+    const wx = weather || {
+      sunDir: WORLD.sunDir, zenith: [0.07, 0.23, 0.50], midSky: [0.24, 0.52, 0.80],
+      horizon: [0.97, 0.66, 0.42], fog: [0.78, 0.63, 0.49], fogDensity: 0.000135,
+      sunCol: [1.22, 0.94, 0.68], waterDeep: [0.02, 0.19, 0.35], rain: 0,
+    };
+    const wSun = v3Norm(wx.sunDir);
 
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    gl.clearColor(fogColor[0], fogColor[1], fogColor[2], 1);
+    gl.clearColor(wx.fog[0], wx.fog[1], wx.fog[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     // 1. Sky Dome
@@ -324,10 +342,14 @@ export function createRenderer(canvas) {
     gl.bindBuffer(gl.ARRAY_BUFFER, skyQuad);
     gl.enableVertexAttribArray(skyLocs.aPos);
     gl.vertexAttribPointer(skyLocs.aPos, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform3fv(skyLocs.uSunDir, sunDir);
+    gl.uniform3fv(skyLocs.uSunDir, wSun);
     gl.uniform3fv(skyLocs.uCamRight, camera.right);
     gl.uniform3fv(skyLocs.uCamUp, camera.up);
     gl.uniform3fv(skyLocs.uCamFwd, camera.forward);
+    gl.uniform3fv(skyLocs.uZenith, wx.zenith);
+    gl.uniform3fv(skyLocs.uMidSky, wx.midSky);
+    gl.uniform3fv(skyLocs.uHorizon, wx.horizon);
+    gl.uniform1f(skyLocs.uRain, wx.rain);
     gl.uniform1f(skyLocs.uTanHalfFov, Math.tan(camera.fovRad * 0.5));
     gl.uniform1f(skyLocs.uAspect, aspect);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -336,10 +358,12 @@ export function createRenderer(canvas) {
     // 2. Lit 3D Scene
     gl.useProgram(litProg);
     gl.uniformMatrix4fv(litLocs.uViewProj, false, viewProj);
-    gl.uniform3fv(litLocs.uSunDir, sunDir);
+    gl.uniform3fv(litLocs.uSunDir, wSun);
+    gl.uniform3fv(litLocs.uSunCol, wx.sunCol);
+    gl.uniform3fv(litLocs.uWaterDeep, wx.waterDeep);
     gl.uniform3fv(litLocs.uCamPos, camera.pos);
-    gl.uniform3fv(litLocs.uFogColor, fogColor);
-    gl.uniform1f(litLocs.uFogDensity, 0.000145);
+    gl.uniform3fv(litLocs.uFogColor, wx.fog);
+    gl.uniform1f(litLocs.uFogDensity, wx.fogDensity);
     gl.uniform1f(litLocs.uTime, simTime);
 
     // Ocean, Terrain, Runway
@@ -348,10 +372,24 @@ export function createRenderer(canvas) {
     bindAndDraw(meshes.terrain, identity, { specular: 0.04, detail: true });
     bindAndDraw(meshes.runway, identity, { specular: 0.16 });
 
-    // Airbase buildings
+    // Airbase buildings + rotating amber control tower beacon
     for (const s of world.structures) {
       const m = meshes[s.kind] || meshes.hangar;
       bindAndDraw(m, m4FromPosQuatScale(s.pos, [0, 0, 0, 1], s.scale), { specular: 0.16 });
+      if (s.kind === 'tower') {
+        const pulse = 0.65 + 0.35 * Math.sin(simTime * 5.2);
+        tintCubeDraw([s.pos[0], s.pos[1] + s.scale[1] + 5.5, s.pos[2]], qFromAxisAngle([0, 1, 0], simTime * 3.0), [4.2, 2.8, 4.2], [1.0, 0.72 + pulse * 0.25, 0.18], 1.0);
+      }
+    }
+
+    // Drifting parachute supply drops
+    if (world.supplyDrops) {
+      for (const sd of world.supplyDrops) {
+        if (sd.collected) continue;
+        const bobY = Math.sin(simTime * 1.4 + sd.phase) * 3.5;
+        const sway = Math.sin(simTime * 0.9 + sd.phase) * 0.09;
+        bindAndDraw(meshes.supply, m4FromPosQuatScale([sd.pos[0], sd.pos[1] + bobY, sd.pos[2]], qFromEulerYXZ(0, 0, sway), [1.35, 1.35, 1.35]), { specular: 0.12, emissive: 0.22 });
+      }
     }
 
     // Coastal Radar stations
@@ -400,7 +438,8 @@ export function createRenderer(canvas) {
     // Player aircraft (hidden in cockpit camera so view stays clean)
     if (cameraMode !== 'COCKPIT') {
       const pModel = m4FromPosQuatScale(ac.pos, ac.quat, [1, 1, 1]);
-      bindAndDraw(meshes.playerJet, pModel, { specular: 0.42, emissive: 0.04 });
+      const playerMesh = aircraftId === 'halcyon' ? meshes.halcyon : aircraftId === 'peregrine' ? meshes.peregrine : meshes.playerJet;
+      bindAndDraw(playerMesh, pModel, { specular: 0.44, emissive: 0.05 });
       if (ac.gearDown) {
         bindAndDraw(meshes.gear, pModel, { specular: 0.22 });
       }

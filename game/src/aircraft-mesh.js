@@ -298,3 +298,81 @@ export function buildUnitCubeMesh() {
   m.box(0, 0, 0, 0.5, 0.5, 0.5, [1, 1, 1]);
   return m.build();
 }
+
+export function buildHalcyonMesh() {
+  const m = meshAcc();
+  const hull = [0.90, 0.92, 0.94];
+  const teal = [0.10, 0.52, 0.60];
+  const amber = [0.96, 0.60, 0.14];
+  const dark = [0.14, 0.16, 0.20];
+  const glass = [0.22, 0.58, 0.78];
+
+  m.prismRing(octRing(-6.6, 0.55, 0.42, 0.40, 0), octRing(-3.8, 1.05, 0.86, 0.68, 0.1), hull, hull, teal);
+  m.prismRing(octRing(-3.8, 1.05, 0.86, 0.68, 0.1), octRing(2.8, 1.08, 0.88, 0.68, 0.12), hull, hull, teal);
+  m.prismRing(octRing(2.8, 1.08, 0.88, 0.68, 0.12), octRing(6.8, 0.46, 0.48, 0.36, 0.25), hull, teal, dark);
+  m.box(0, 0.85, -3.9, 0.82, 0.44, 0.9, glass);
+  // High straight utility wing + twin nacelles + wingtip floats
+  for (const s of [-1, 1]) {
+    m.wingPanel([s * 0.9, 0.98, -1.6], [s * 0.9, 0.94, 0.8], [s * 8.4, 1.04, -1.0], [s * 8.4, 1.0, 0.65], 0.18, hull, teal);
+    m.wingPanel([s * 6.8, 1.02, -1.1], [s * 6.8, 0.98, 0.68], [s * 8.5, 1.04, -1.0], [s * 8.5, 1.0, 0.66], 0.19, amber, amber);
+    m.cylinderZ(s * 3.1, 0.78, -2.5, 0.9, 0.42, 0.34, 8, dark);
+    m.box(s * 3.1, 0.78, -2.6, 1.35, 0.08, 0.08, amber); // spinning prop blur bar
+    // Twin seaplane pontoons
+    m.box(s * 2.1, -1.55, -0.5, 0.38, 0.32, 3.6, hull);
+    m.box(s * 2.1, -1.78, -0.5, 0.34, 0.12, 3.4, teal);
+    m.box(s * 1.45, -0.82, -1.1, 0.08, 0.72, 0.12, dark);
+    m.box(s * 1.45, -0.82, 1.1, 0.08, 0.72, 0.12, dark);
+    m.wingPanel([s * 0.4, 0.55, 5.2], [s * 0.4, 0.50, 6.7], [s * 3.0, 0.56, 5.6], [s * 3.0, 0.52, 6.7], 0.10, hull, teal);
+  }
+  m.quad([0, 0.65, 4.6], [0, 0.65, 6.9], [0, 3.0, 7.2], [0, 3.0, 5.8], amber);
+  m.box(-8.5, 1.08, -0.2, 0.16, 0.10, 0.24, [1, 0.18, 0.16]);
+  m.box(8.5, 1.08, -0.2, 0.16, 0.10, 0.24, [0.18, 1, 0.42]);
+  return m.build();
+}
+
+export function buildPeregrineMesh() {
+  const m = meshAcc();
+  const top = [0.94, 0.95, 0.97];
+  const side = [0.16, 0.24, 0.40];
+  const gold = [0.98, 0.72, 0.14];
+  const dark = [0.10, 0.12, 0.15];
+  const nose = [0, -0.05, -8.3];
+  const r0 = octRing(-5.6, 0.44, 0.36, 0.32, 0);
+  for (let i = 0; i < r0.length; i += 1) m.tri(nose, r0[(i + 1) % 8], r0[i], gold);
+  m.prismRing(r0, octRing(-1.8, 0.88, 0.62, 0.46, 0.04), top, side, side);
+  m.prismRing(octRing(-1.8, 0.88, 0.62, 0.46, 0.04), octRing(5.4, 0.92, 0.54, 0.42, 0.04), top, side, dark);
+  m.prismRing(octRing(-3.8, 0.34, 0.38, 0.08, 0.44), octRing(-1.2, 0.42, 0.52, 0.08, 0.52), [0.98, 0.72, 0.18], [0.22, 0.42, 0.68], dark);
+  for (const s of [-1, 1]) {
+    // Pure cropped delta wing with racing stripes
+    m.wingPanel([s * 0.85, 0.04, -2.5], [s * 0.85, 0.0, 4.9], [s * 5.8, 0.0, 3.6], [s * 5.8, -0.02, 5.1], 0.12, top, side);
+    m.wingPanel([s * 3.8, 0.06, 1.3], [s * 3.8, 0.02, 5.0], [s * 5.9, 0.02, 3.65], [s * 5.9, 0.0, 5.12], 0.13, gold, gold);
+  }
+  m.quad([0, 0.54, 2.2], [0, 0.54, 5.6], [0, 2.95, 6.4], [0, 2.95, 4.6], side);
+  m.quad([0.04, 1.9, 3.8], [0.04, 1.9, 6.0], [0.04, 2.98, 6.42], [0.04, 2.98, 4.62], gold);
+  m.cylinderZ(0, 0.02, 5.4, 6.4, 0.48, 0.42, 10, dark);
+  m.cylinderZ(0, 0.02, 5.7, 6.38, 0.36, 0.34, 10, [1.0, 0.68, 0.22]);
+  return m.build();
+}
+
+export function buildSupplyDropMesh() {
+  const m = meshAcc();
+  // Bright orange/white cargo crate beneath a crisp dome canopy parachute
+  m.box(0, 0, 0, 4.5, 3.6, 4.5, [0.98, 0.52, 0.12]);
+  m.box(0, 0, 0, 4.7, 0.9, 4.7, [0.96, 0.96, 0.98]);
+  // Suspension lines
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      m.box(sx * 3.8, 7.2, sz * 3.8, 0.18, 6.2, 0.18, [0.92, 0.92, 0.92]);
+    }
+  }
+  // Dome canopy panels
+  const segs = 12;
+  const r = 11.5;
+  for (let i = 0; i < segs; i += 1) {
+    const a0 = (i / segs) * Math.PI * 2;
+    const a1 = ((i + 1) / segs) * Math.PI * 2;
+    const col = i % 2 === 0 ? [0.98, 0.98, 0.99] : [0.98, 0.36, 0.14];
+    m.tri([0, 17.5, 0], [Math.cos(a1) * r, 12.6, Math.sin(a1) * r], [Math.cos(a0) * r, 12.6, Math.sin(a0) * r], col);
+  }
+  return m.build();
+}

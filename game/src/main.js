@@ -1,20 +1,42 @@
 // Solstice Ridge: Vanguard — Main entrypoint, fixed-timestep simulation loop,
 // camera rig, mission overlay, and deterministic screenshot staging hook.
 
-import { CAMERAS, PHASES, RUNWAY, SIM_STEP } from './config.js';
+import { AIRCRAFT_FLEET, CAMERAS, PHASES, RUNWAY, SIM_STEP, WEATHER_PRESETS } from './config.js';
 import { createAircraftState, stepAerodynamics } from './aerodynamics.js';
 import { createAudioEngine } from './audio.js';
 import { createCombatState, deployFlare, firePlayerCannon, launchPlayerMissile, spawnEnemyWave, stepCombat } from './combat.js';
 import { renderHud } from './hud.js';
 import { createInputController } from './input.js';
 import { basisFromQuat, clamp, m4LookAt, m4Mul, m4Perspective, v3Add, v3Lerp, v3Scale, v3Sub, v3Norm } from './math.js';
-import { checkRingPassages, computePapiColors, describeMission, stageDeterministicShot } from './missions.js';
+import { checkRingPassages, checkSupplyDrops, computePapiColors, describeMission, stageDeterministicShot } from './missions.js';
 import { createRenderer } from './renderer.js';
 import { canyonCenterX, createWorld } from './world.js';
 
 const params = new URLSearchParams(window.location.search);
 const shotParam = params.get('shot');
 const seedParam = Math.max(1, Number.parseInt(params.get('seed') || '1', 10) || 1);
+let selectedAircraftId = params.get('ac') || 'kestrel';
+let selectedWeatherId = params.get('wx') || 'solstice';
+
+function readLogbook() {
+  try {
+    return JSON.parse(localStorage.getItem('solstice_logbook_v2') || '{"sorties":0,"best":0,"medals":[]}');
+  } catch {
+    return { sorties: 0, best: 0, medals: [] };
+  }
+}
+
+function recordSortie(finalScore, label) {
+  try {
+    const book = readLogbook();
+    book.sorties += 1;
+    book.best = Math.max(book.best || 0, finalScore);
+    if (label && !book.medals.includes(label)) book.medals.push(label);
+    localStorage.setItem('solstice_logbook_v2', JSON.stringify(book));
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+}
 
 const view3d = document.getElementById('view3d');
 const hudCanvas = document.getElementById('hud');
@@ -60,10 +82,15 @@ function hideOverlay() {
 }
 
 function showTitleOverlay() {
+  const book = readLogbook();
+  const fleetBtns = AIRCRAFT_FLEET.map((f) => `<button class="btn" data-ac="${f.id}" type="button">${f.id === selectedAircraftId ? '▸ ' : ''}${f.name.split(' ')[1]}</button>`).join('');
+  const wxBtns = Object.values(WEATHER_PRESETS).map((w) => `<button class="btn" data-wx="${w.id}" type="button">${w.id === selectedWeatherId ? '▸ ' : ''}${w.label}</button>`).join('');
   showOverlay(`
     <h1>SOLSTICE RIDGE</h1>
-    <div class="sub">VANGUARD · VEX-7 KESTREL</div>
-    <p>Fly the sunlit canyon archipelago: clear 7 slalom gates, intercept R-19 Corvid fighters and coastal radar batteries, then land on Runway 09 using ILS and PAPI guidance.</p>
+    <div class="sub">VANGUARD · 3-AIRCRAFT · ${book.sorties} SORTIES · BEST ${book.best}</div>
+    <p>Choose aircraft & weather, clear 7 canyon rings, recover parachute supply drops, intercept R-19 Corvid bandits & coastal radars, and land on Runway 09.</p>
+    <div style="margin:8px 0">${fleetBtns}</div>
+    <div style="margin:6px 0 10px">${wxBtns}</div>
     <div class="keys">
       <div><span>W/S · ARROWS</span> Pitch</div>
       <div><span>A/D · ARROWS</span> Roll / Bank</div>
@@ -76,6 +103,8 @@ function showTitleOverlay() {
     </div>
     <button id="btn-launch" class="btn" type="button">LAUNCH SORTIE</button>
   `);
+  overlayCard.querySelectorAll('[data-ac]').forEach((el) => el.addEventListener('click', () => { selectedAircraftId = el.dataset.ac; showTitleOverlay(); }));
+  overlayCard.querySelectorAll('[data-wx]').forEach((el) => el.addEventListener('click', () => { selectedWeatherId = el.dataset.wx; showTitleOverlay(); }));
   const btn = document.getElementById('btn-launch');
   if (btn) btn.addEventListener('click', startSortie);
 }
@@ -299,6 +328,11 @@ function stepSimulation(dt) {
       audio.playRing();
       setToast(`GATE ${ring.id} CLEARED · +500`, '#6ce8ff', 1.8);
     });
+    checkSupplyDrops(world, ac, () => {
+      score += 400;
+      audio.playRing();
+      setToast('SUPPLY DROP · +FUEL +AMMO +MSL', '#ffca58', 2.2);
+    });
     if (world.rings.every((r) => r.cleared)) {
       phase = PHASES.INTERCEPT;
       spawnEnemyWave(combat, ac.pos, 3);
@@ -316,11 +350,13 @@ function stepSimulation(dt) {
   if (event === 'TOUCHDOWN') {
     audio.playTouchdown();
     score += ac.landingGrade ? ac.landingGrade.score : 600;
+    recordSortie(score, ac.landingGrade ? ac.landingGrade.label : 'CLEAR LANDING');
     phase = PHASES.VICTORY;
     showEndOverlay(true);
   } else if (event === 'CRASH' || ac.hull <= 0) {
     audio.playExplosion();
     if (!ac.crashReason) ac.crashReason = 'COMBAT DAMAGE CRITICAL';
+    recordSortie(score, null);
     phase = PHASES.CRASH;
     showEndOverlay(false);
   }
@@ -332,6 +368,8 @@ function renderFrame(dt, instantCam = false) {
   const cameraMode = CAMERAS[cameraModeIndex];
   const { camera, viewProj } = computeCameraRig(cameraMode, dt, instantCam);
   const papiColors = computePapiColors(ac);
+  const weather = WEATHER_PRESETS[selectedWeatherId] || WEATHER_PRESETS.solstice;
+  const fleet = AIRCRAFT_FLEET.find((f) => f.id === selectedAircraftId) || AIRCRAFT_FLEET[0];
   const state = {
     camera,
     viewProj,
@@ -343,6 +381,9 @@ function renderFrame(dt, instantCam = false) {
     phase,
     score,
     papiColors,
+    weather,
+    aircraftId: fleet.id,
+    aircraftName: fleet.name,
     missionText: describeMission(phase, world, combat, ac),
     toast,
   };
@@ -374,6 +415,8 @@ if (shotParam) {
   const staged = stageDeterministicShot(shotParam, { world, combat });
   ac = staged.ac;
   phase = staged.phase;
+  if (staged.weatherId && !params.get('wx')) selectedWeatherId = staged.weatherId;
+  if (staged.aircraftId && !params.get('ac')) selectedAircraftId = staged.aircraftId;
   cameraModeIndex = Math.max(0, CAMERAS.indexOf(staged.cameraMode));
   score = staged.score;
   toast = staged.toast;
